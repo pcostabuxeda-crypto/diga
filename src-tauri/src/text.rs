@@ -64,7 +64,7 @@ fn corregir_paraula(
     for v in vocabulari {
         // Saltar si la paraula ja coincideix exactament (ignorant majúscules)
         if paraula_lower == v.to_lowercase() {
-            return preservar_cas(paraula, v);
+            return aplicar_cas_vocabulari(paraula, v);
         }
 
         // Soundex ràpid com a filtre (case-insensitive)
@@ -81,36 +81,24 @@ fn corregir_paraula(
     }
 
     match millor_coincidencia {
-        Some(correccio) => preservar_cas(paraula, correccio),
+        Some(correccio) => aplicar_cas_vocabulari(paraula, correccio),
         None => paraula.to_string(),
     }
 }
 
-/// Preserva el patró de majúscules/minúscules de l'original en la correcció.
-fn preservar_cas(original: &str, correccio: &str) -> String {
+/// Retorna la correcció amb el cas adequat:
+/// - Si l'original és TOT MAJÚSCULES, correcció en majúscules
+/// - Altrament, usa el cas del vocabulari (per termes tècnics: Docker, Claude, etc.)
+fn aplicar_cas_vocabulari(original: &str, correccio: &str) -> String {
     let chars_orig: Vec<char> = original.chars().collect();
-    let chars_corr: Vec<char> = correccio.chars().collect();
-
+    
     // Si l'original és tot majúscules, correcció en majúscules
-    if chars_orig.iter().all(|c| c.is_uppercase()) {
+    if !chars_orig.is_empty() && chars_orig.iter().all(|c| c.is_uppercase()) {
         return correccio.to_uppercase();
     }
-
-    // Si l'original comença per majúscula, correcció amb inicial majúscula
-    if !chars_orig.is_empty() && chars_orig[0].is_uppercase() {
-        let mut result = String::with_capacity(correccio.len());
-        for (i, c) in chars_corr.iter().enumerate() {
-            if i == 0 {
-                result.push(c.to_uppercase().next().unwrap_or(*c));
-            } else {
-                result.push(*c);
-            }
-        }
-        return result;
-    }
-
-    // Altrament, tot en minúscules
-    correccio.to_lowercase()
+    
+    // Altrament, cas del vocabulari
+    correccio.to_string()
 }
 
 // ============================================================================
@@ -119,7 +107,7 @@ fn preservar_cas(original: &str, correccio: &str) -> String {
 
 /// Llista de falques (paraules de farciment) en català.
 const FALQUES_CA: &[&str] = &[
-    "eh", "ehm", "mmm", "doncs doncs", "este", "bueno", "pues", "o sea", "digamos",
+    "eh", "ehm", "mmm", "doncs", "doncs doncs", "este", "bueno", "pues", "o sea", "digamos",
     "es que", "mira", "venga", "vale", "claro", "ah", "uh", "um", "uhm", "hmm",
 ];
 
@@ -181,47 +169,58 @@ fn eliminar_falques(text: &str, falques: &[&str]) -> String {
 }
 
 /// Col·lapseja repeticions de 3 o més cops de la mateixa paraula (estotegues).
-/// Ex: "el el el cotxe" -> "el el cotxe" (manté 2 ocurrències)
+/// Ex: "el el el cotxe" -> "el cotxe" (col·lapseja a 1 ocurrència)
 fn collapse_stutters(text: &str) -> String {
-    // Separem per espais mantenint la puntuació
-    let re = match Regex::new(r"\s+") {
+    // Separem el text en tokens (paraules i espais/puntuació) per preservar l'estructura
+    let re = match Regex::new(r"(\s+)") {
         Ok(r) => r,
         Err(_) => return text.to_string(),
     };
 
     let parts: Vec<&str> = re.split(text).collect();
+    let separators: Vec<&str> = re.find_iter(text).map(|m| m.as_str()).collect();
+
     if parts.len() < 3 {
         return text.to_string();
     }
 
-    let mut result = Vec::new();
+    let mut result_parts = Vec::new();
     let mut i = 0;
 
     while i < parts.len() {
         let current = parts[i];
         let mut count = 1;
 
-        // Compte repeticions consecutives (case-insensitive)
+        // Compte repeticions consecutives (case-insensitive, noms de paraules)
         while i + count < parts.len()
             && parts[i + count].eq_ignore_ascii_case(current)
+            && !current.is_empty()
         {
             count += 1;
         }
 
         if count >= 3 {
-            // Només guardem 2 ocurrències
-            result.push(current);
-            result.push(current);
+            // Col·lapseja a 1 única ocurrència
+            result_parts.push(current);
         } else {
-            for _ in 0..count {
-                result.push(current);
+            for j in 0..count {
+                result_parts.push(parts[i + j]);
             }
         }
 
         i += count;
     }
 
-    result.join(" ")
+    // Reconstruïm el text amb els separadors originals
+    let mut result = String::new();
+    for (idx, part) in result_parts.iter().enumerate() {
+        result.push_str(part);
+        if idx < separators.len() {
+            result.push_str(separators[idx]);
+        }
+    }
+
+    result
 }
 
 /// Netegem espais múltiples, espais abans de puntuació, etc.
@@ -273,7 +272,8 @@ mod tests {
         let text = "Uso docker";
         let vocab = "Docker";
         let resultat = aplicar_vocabulari(text, vocab);
-        assert!(resultat.starts_with("Docker") || resultat.starts_with("docker"));
+        // Ha de contenir "Docker" (cas del vocabulari)
+        assert!(resultat.contains("Docker"));
     }
 
     #[test]
