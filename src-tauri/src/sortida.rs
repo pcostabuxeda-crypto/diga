@@ -37,26 +37,21 @@ pub fn error(app: &AppHandle, error: &str) {
     emetre(app, Estat { estat: "error", text: None, error: Some(error), avis: None });
 }
 
-/// Contingut del porta-retalls per poder-lo restaurar (text i imatge).
+/// Contingut del porta-retalls per poder-lo restaurar (només text, les imatges donen problemes d'API).
 struct ClipboardContingut {
     text: Option<String>,
-    imatge: Option<ClipboardImage>,
 }
 
-/// Llegeix el contingut actual del porta-retalls (text i imatge).
+/// Llegeix el contingut actual del porta-retalls (només text).
 fn llegir_clipboard(app: &AppHandle) -> ClipboardContingut {
     let text = app.clipboard().read_text().ok();
-    let imatge = app.clipboard().read_image().ok();
-    ClipboardContingut { text, imatge }
+    ClipboardContingut { text }
 }
 
 /// Restaura el contingut original del porta-retalls.
 fn restaurar_clipboard(app: &AppHandle, contingut: ClipboardContingut) {
     if let Some(text) = contingut.text {
         let _ = app.clipboard().write_text(text);
-    }
-    if let Some(img) = contingut.imatge {
-        let _ = app.clipboard().write_image(img);
     }
 }
 
@@ -83,29 +78,7 @@ pub fn copiar(app: &AppHandle, text: &str, avis: Option<&str>) -> Result<(), Str
 
 /// Enganxa (Ctrl+V) i restaura el porta-retalls original.
 fn enganxar_i_restaurar(app: &AppHandle, clipboard_original: ClipboardContingut) -> Result<(), String> {
-    // Esperem que l'usuari deixi anar els modificadors de la drecera
-    let fins = Instant::now() + Duration::from_secs(2);
-    while modificadors_premuts() {
-        if Instant::now() > fins {
-            return Err("encara hi ha tecles de la drecera premudes".into());
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-
-    // Simulem Ctrl+V
-    #[cfg(windows)]
-    {
-        use enigo::{Direction, Enigo, Key, Keyboard, Settings};
-        let mut teclat = Enigo::new(&Settings::default()).map_err(|e| e.to_string())?;
-        teclat.key(Key::Control, Direction::Press).map_err(|e| e.to_string())?;
-        let v = teclat.key(Key::V, Direction::Click);
-        let ctrl = teclat.key(Key::Control, Direction::Release);
-        v.and(ctrl).map_err(|e| e.to_string())?;
-    }
-    #[cfg(not(windows))]
-    {
-        return Err("de moment només a Windows".into());
-    }
+    enganxar()?;
 
     // Donem un temps per a que l'enganxament es processi
     std::thread::sleep(Duration::from_millis(100));
