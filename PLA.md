@@ -78,7 +78,7 @@ Així A i B poden treballar alhora sense esperar-se.
 ```json
 { "drecera": "Ctrl+Alt+D", "mode": "mantenir", "idioma": "ca", "enganxar": false, "inici_amb_windows": false,
   "drecera_codi": "Ctrl+Alt+C", "llenguatge_codi": "JavaScript", "micro": "",
-  "vocabulari": "", "mode_net": false }
+  "vocabulari": "", "mode_net": false, "precisio": "rapid" }
 ```
 
 ## Fases

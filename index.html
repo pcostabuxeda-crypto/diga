@@ -22,6 +22,12 @@
               <option value="auto">Automàtic</option>
             </select>
           </label>
+          <label>Precisió
+            <select name="precisio">
+              <option value="rapid">Ràpid: ~1 s, model de 190 MB, ~315 MB de RAM</option>
+              <option value="precis">Precís: entén més, ~4 vegades més lent, model de 550 MB, ~1 GB de RAM</option>
+            </select>
+          </label>
           <label>Micròfon
             <select name="micro">
               <option value="">El de Windows</option>
@@ -61,7 +67,7 @@
           <legend>Model de veu</legend>
           <p id="model-estat">…</p>
           <progress id="model-progres" max="1" value="0" hidden></progress>
-          <div class="botons"><button type="button" id="baixa-model" hidden>Baixa el model (~190 MB)</button></div>
+          <div class="botons"><button type="button" id="baixa-model" hidden>Baixa el model</button></div>
         </fieldset>
       </section>
 

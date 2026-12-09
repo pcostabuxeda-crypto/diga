@@ -27,6 +27,8 @@ pub struct Config {
     pub vocabulari: String,
     /// Claude endreça el text i entén ordres dictades. Envia el text a Anthropic.
     pub mode_net: bool,
+    /// «rapid» (model petit) o «precis» (model gran: entén més, però és ~4 vegades més lent).
+    pub precisio: String,
 }
 
 impl Default for Config {
@@ -42,6 +44,7 @@ impl Default for Config {
             micro: String::new(),
             vocabulari: String::new(),
             mode_net: false,
+            precisio: "rapid".into(),
         }
     }
 }
@@ -172,6 +175,7 @@ mod tests {
         assert_eq!(config.vocabulari, "");
         assert!(!config.mode_net, "el mode net envia text a fora: mai actiu per defecte");
         assert_eq!(config.micro, ""); // sense micro desat = el de Windows
+        assert_eq!(config.precisio, "rapid");
     }
 
     #[test]
