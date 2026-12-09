@@ -21,6 +21,7 @@ type Config = {
   micro: string;
   vocabulari: string;
   mode_net: boolean;
+  precisio: string;
 };
 
 const formConfig = document.querySelector<HTMLFormElement>("#config")!;
@@ -52,6 +53,7 @@ function llegeix(): Config {
     ...actual,
     drecera: camp("drecera").value.trim(),
     idioma: camp("idioma").value,
+    precisio: camp("precisio").value,
     micro: camp("micro").value,
     vocabulari: camp("vocabulari").value.trim(),
     mode_net: camp("mode_net").checked,
@@ -99,6 +101,7 @@ formConfig.addEventListener("submit", async (e) => {
         ? "Configuració desada. Falta la clau d'API: fins que no la posis, el mode net no endreçarà res."
         : "Configuració desada.",
     );
+    await refrescaModel(); // amb una altra precisió pot faltar el model nou
   } catch (err) {
     avisa(String(err), true);
   }

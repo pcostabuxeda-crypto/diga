@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use crate::transcriure::{MODEL, cami_model};
+use crate::transcriure::cami_model;
 
 const ORIGEN: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";
 const CADA: Duration = Duration::from_millis(150); // no inundar la UI d'esdeveniments
@@ -49,7 +49,8 @@ fn baixar(app: &AppHandle) -> Result<(), String> {
 
     // Es baixa a .part i es reanomena al final: mai queda un model a mitges amb el nom bo.
     let parcial = desti.with_extension("bin.part");
-    let res = baixar_a(app, &parcial);
+    let nom = desti.file_name().expect("el camí del model té nom").to_string_lossy();
+    let res = baixar_a(app, &format!("{ORIGEN}{nom}"), &parcial);
     match res {
         Ok(()) => fs::rename(&parcial, &desti).map_err(|e| format!("No puc desar el model: {e}")),
         Err(e) => {
@@ -60,9 +61,9 @@ fn baixar(app: &AppHandle) -> Result<(), String> {
 }
 
 // shortcut: només es comprova la mida (Content-Length), no el SHA-256; afegir-lo si algun dia es serveix des d'un mirall no fiable.
-fn baixar_a(app: &AppHandle, parcial: &Path) -> Result<(), String> {
+fn baixar_a(app: &AppHandle, url: &str, parcial: &Path) -> Result<(), String> {
     let sense_xarxa = |e: ureq::Error| format!("No s'ha pogut baixar el model. Tens internet? ({e})");
-    let mut resposta = ureq::get(format!("{ORIGEN}{MODEL}")).call().map_err(sense_xarxa)?;
+    let mut resposta = ureq::get(url).call().map_err(sense_xarxa)?;
     let total = resposta.body().content_length().unwrap_or(0);
     let mut lector = resposta.body_mut().as_reader();
 

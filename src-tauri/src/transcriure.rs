@@ -11,13 +11,19 @@ use whisper_rs::{
 
 use crate::audio::HZ_WHISPER;
 
-/// Nom del model. `models.rs` (B) el baixa a `cami_model`.
-// Petit perquè vagi a la CPU d'un portàtil (i5 10a gen) amb altres apps obertes.
-pub const MODEL: &str = "ggml-small-q5_1.bin";
+/// Nom del model segons la config. `models.rs` el baixa a `cami_model`.
+// Ràpid: petit perquè vagi a la CPU d'un portàtil (i5 10a gen) amb altres apps obertes.
+// Precís: entén més, però a la CPU és ~4 vegades més lent (mesurat: 1,4 s → 5,9 s per 9 s d'àudio).
+pub fn model(precisio: &str) -> &'static str {
+    match precisio {
+        "precis" => "ggml-large-v3-turbo-q5_0.bin",
+        _ => "ggml-small-q5_1.bin",
+    }
+}
 
 pub fn cami_model(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    Ok(dir.join("models").join(MODEL))
+    Ok(dir.join("models").join(model(&crate::config::carregar(app).precisio)))
 }
 
 /// Model Silero de detecció de veu (VAD). Va dins l'app: fa 885 KB.
@@ -31,6 +37,7 @@ pub fn cami_vad(app: &AppHandle) -> Result<PathBuf, String> {
 const REPOS: Duration = Duration::from_secs(5 * 60);
 
 struct Carregat {
+    cami: PathBuf,
     ctx: WhisperContext,
     /// `None` si no s'ha pogut carregar: llavors es transcriu tot l'àudio, com abans.
     vad: Option<WhisperVadContext>,
@@ -77,6 +84,10 @@ pub fn transcriure<F: FnMut() -> bool + 'static>(
     }
 
     let mut carregat = CARREGAT.lock().unwrap_or_else(|e| e.into_inner());
+    // S'ha canviat Ràpid / Precís: fora el model vell.
+    if carregat.as_ref().is_some_and(|c| c.cami != cami) {
+        *carregat = None;
+    }
     if carregat.is_none() {
         if !cami.exists() {
             return Err("Falta el model de veu. Baixa'l des de la configuració.".into());
@@ -88,7 +99,7 @@ pub fn transcriure<F: FnMut() -> bool + 'static>(
         let vad = WhisperVadContext::new(&cami_vad.to_string_lossy(), WhisperVadContextParams::new())
             .inspect_err(|e| eprintln!("diga: sense VAD ({}): {e}", cami_vad.display()))
             .ok();
-        *carregat = Some(Carregat { ctx, vad, ultim_us: Instant::now() });
+        *carregat = Some(Carregat { cami: cami.to_path_buf(), ctx, vad, ultim_us: Instant::now() });
         vigilar_repos();
     }
     let c = carregat.as_mut().unwrap();
@@ -185,6 +196,13 @@ mod tests {
         assert_eq!(veu[1_600], 0.0);
         assert_eq!(veu[3_200], 24_000.0);
         assert!(super::nomes_veu(&audio, &[]).is_empty());
+    }
+
+    #[test]
+    fn el_model_depen_de_la_precisio() {
+        assert_eq!(super::model("rapid"), "ggml-small-q5_1.bin");
+        assert_eq!(super::model("precis"), "ggml-large-v3-turbo-q5_0.bin");
+        assert_eq!(super::model("res"), "ggml-small-q5_1.bin"); // config malmesa: el ràpid
     }
 
     #[test]
